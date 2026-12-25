@@ -33,7 +33,7 @@ jobs:
         with:
           workspaces: rx
       - working-directory: rx
-        run: cargo test --locked
+        run: cargo test
 
   web:
     name: Web frontend
@@ -43,8 +43,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
       - working-directory: web
         run: npm install
       - working-directory: web
