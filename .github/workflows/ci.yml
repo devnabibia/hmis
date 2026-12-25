@@ -88,6 +88,58 @@ jobs:
           PGPASSWORD: ci-only-password
         run: psql -h localhost -U hmis -d hmis -v ON_ERROR_STOP=1 -f scripts/check-db.sql
 
+  integration:
+    name: Full-stack smoke test (temporary database)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the complete Docker Compose stack
+        env:
+          DB_PASSWORD: ci-only-password
+        run: |
+          cat > /tmp/hmis-compose-ci.yml <<'EOF'
+          services:
+            api:
+              ports:
+                - "127.0.0.1:18080:8080"
+            rx:
+              ports:
+                - "127.0.0.1:18081:8081"
+          EOF
+          docker compose -f docker-compose.yml -f /tmp/hmis-compose-ci.yml up -d --build
+      - name: Create temporary test administrator
+        env:
+          DB_PASSWORD: ci-only-password
+          ADMIN_PASSWORD: CI-admin-password-12345
+        run: |
+          docker compose exec -T db psql -U hmis -d hmis -v ON_ERROR_STOP=1 -c "INSERT INTO users(username,pass_hash,role) VALUES('admin',crypt('$ADMIN_PASSWORD',gen_salt('bf',12)),'admin')"
+      - name: Wait for API and web services
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:18080/api/login -H 'Content-Type: application/json' -d '{"username":"admin","password":"CI-admin-password-12345"}' >/dev/null && curl -kfsS https://localhost/ | grep -q 'Hospital desk'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f docker-compose.yml -f /tmp/hmis-compose-ci.yml logs
+          exit 1
+      - name: Run registration-to-payment smoke test
+        env:
+          API: http://localhost:18080
+          RX: http://localhost:18081
+          ADMIN_PASSWORD: CI-admin-password-12345
+        run: bash ./smoke.sh
+      - name: Print service logs on failure
+        if: failure()
+        env:
+          DB_PASSWORD: ci-only-password
+        run: docker compose -f docker-compose.yml -f /tmp/hmis-compose-ci.yml logs
+      - name: Stop stack and remove temporary database
+        if: always()
+        env:
+          DB_PASSWORD: ci-only-password
+        run: docker compose -f docker-compose.yml -f /tmp/hmis-compose-ci.yml down -v
+
   compose:
     name: Docker Compose configuration
     runs-on: ubuntu-latest
