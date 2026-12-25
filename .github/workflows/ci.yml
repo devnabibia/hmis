@@ -86,7 +86,7 @@ jobs:
       - name: Verify schema and seed data
         env:
           PGPASSWORD: ci-only-password
-        run: psql -h localhost -U hmis -d hmis -v ON_ERROR_STOP=1 -f db/check.sql
+        run: psql -h localhost -U hmis -d hmis -v ON_ERROR_STOP=1 -f scripts/check-db.sql
 
   compose:
     name: Docker Compose configuration
