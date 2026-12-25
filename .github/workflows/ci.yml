@@ -107,6 +107,16 @@ jobs:
                 - "127.0.0.1:18081:8081"
           EOF
           docker compose -f docker-compose.yml -f /tmp/hmis-compose-ci.yml up -d --build
+      - name: Wait for PostgreSQL
+        env:
+          DB_PASSWORD: ci-only-password
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker compose exec -T db pg_isready -U hmis -d hmis; then exit 0; fi
+            sleep 2
+          done
+          docker compose -f docker-compose.yml -f /tmp/hmis-compose-ci.yml logs db
+          exit 1
       - name: Create temporary test administrator
         env:
           DB_PASSWORD: ci-only-password
