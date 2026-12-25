@@ -1,0 +1,5 @@
+CREATE TABLE settings(key TEXT PRIMARY KEY, cents BIGINT NOT NULL CHECK(cents>=0));
+INSERT INTO settings VALUES('consultation_fee',50000);
+ALTER TABLE charges ADD COLUMN created TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE admissions ADD COLUMN segment_start TIMESTAMPTZ, ADD COLUMN billed_days INT NOT NULL DEFAULT 0;
+CREATE TABLE nursing_notes(id SERIAL PRIMARY KEY, admission_id INT NOT NULL REFERENCES admissions, note TEXT NOT NULL, author TEXT NOT NULL, created TIMESTAMPTZ DEFAULT now());

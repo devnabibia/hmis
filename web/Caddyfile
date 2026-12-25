@@ -1,0 +1,22 @@
+{$SITE_ADDRESS:localhost} {
+	{$TLS_DIRECTIVE}
+	header {
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cache-Control no-store
+	}
+	handle /api/rx/* {
+		reverse_proxy rx:8081
+	}
+	handle /api/bill/* {
+		reverse_proxy rx:8081
+	}
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		root * /srv
+		file_server
+	}
+}

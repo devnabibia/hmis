@@ -1,0 +1,21 @@
+x-env: &env
+  DATABASE_URL: postgres://hmis:${DB_PASSWORD:?set in .env}@db/hmis?sslmode=disable
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment: {POSTGRES_USER: hmis, POSTGRES_PASSWORD: "${DB_PASSWORD}", POSTGRES_DB: hmis}
+    volumes: [pg:/var/lib/postgresql/data, ./db:/docker-entrypoint-initdb.d]
+    healthcheck: {test: pg_isready -h 127.0.0.1 -U hmis, interval: 3s, retries: 20}
+  api: {restart: unless-stopped, build: ./api, environment: *env, depends_on: {db: {condition: service_healthy}}}
+  rx: {restart: unless-stopped, build: ./rx, environment: *env, depends_on: {db: {condition: service_healthy}}}
+  web:
+    build: ./web
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+    depends_on: [api, rx]
+    restart: unless-stopped
+volumes: {pg: {}, caddy: {}}

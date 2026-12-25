@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HMIS</title>
+<style>
+:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;margin:auto;padding:1rem}
+header{border-bottom:4px solid #0f766e}input,select,button{font:inherit;max-width:100%;padding:.4rem;margin:.2rem}
+nav button[aria-current=true]{background:#0f766e;color:#fff}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #8886;text-align:left;padding:.4rem}
+</style>
+<header><h1>Hospital desk</h1><form id="login"><input name="username" placeholder="Username" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button></form><button id="logout" type="button">Sign out</button><nav></nav></header>
+<main></main><p role="status"></p><div class="t"></div>
+<script type="module" src="/src/main.ts"></script></html>
