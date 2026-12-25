@@ -129,6 +129,12 @@ jobs:
           RX: http://localhost:18081
           ADMIN_PASSWORD: CI-admin-password-12345
         run: bash ./smoke.sh
+      - name: Run role authorization and concurrency tests
+        env:
+          API: http://localhost:18080
+          RX: http://localhost:18081
+          ADMIN_PASSWORD: CI-admin-password-12345
+        run: bash ./access.sh
       - name: Print service logs on failure
         if: failure()
         env:
