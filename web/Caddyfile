@@ -6,7 +6,7 @@
   {$TLS_DIRECTIVE}
 
   header {
-    Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
     X-Content-Type-Options nosniff
     Referrer-Policy no-referrer
     Cache-Control no-store
@@ -17,11 +17,12 @@
   }
 
   handle /api/* {
-    reverse_proxy 127.0.0.1:8080
+    reverse_proxy {$API_UPSTREAM:api:8080}
   }
 
   handle {
     root * /srv
+    try_files {path} /index.html
     file_server
   }
 }
