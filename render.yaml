@@ -8,9 +8,7 @@ services:
     region: singapore
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: hmis-db
-          property: connectionString
+        sync: false
       - key: MFA_REQUIRED_ROLES
         value: admin,clinician
 
@@ -26,10 +24,3 @@ services:
         value: ":10000"
       - key: TLS_DIRECTIVE
         value: ""
-
-databases:
-  - name: hmis-db
-    databaseName: hmis
-    user: hmis
-    plan: free
-    region: singapore
