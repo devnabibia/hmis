@@ -19,7 +19,7 @@ jobs:
           go-version: "1.23"
           cache-dependency-path: api/go.sum
       - working-directory: api
-        run: go mod tidy
+        run: go mod download
       - working-directory: api
         run: go test ./...
       - working-directory: api
@@ -35,7 +35,7 @@ jobs:
         with:
           workspaces: rx
       - working-directory: rx
-        run: cargo test
+        run: cargo test --locked
 
   web:
     name: Web frontend
@@ -46,7 +46,7 @@ jobs:
         with:
           node-version: 22
       - working-directory: web
-        run: npm install
+        run: npm ci
       - working-directory: web
         run: npx tsc --noEmit --strict --target es2022 --lib es2022,dom,dom.iterable src/main.ts
       - working-directory: web
@@ -79,7 +79,7 @@ jobs:
         env:
           PGPASSWORD: ci-only-password
         run: |
-          for migration in db/init.sql db/modules.sql db/users.sql db/wards.sql db/yclaims.sql db/zpatients.sql db/zz_final.sql; do
+          for migration in db/init.sql db/modules.sql db/users.sql db/wards.sql db/yclaims.sql db/zpatients.sql db/zz_final.sql db/zzz_mfa.sql; do
             echo "Applying $migration"
             psql -h localhost -U hmis -d hmis -v ON_ERROR_STOP=1 -f "$migration"
           done
@@ -91,6 +91,8 @@ jobs:
   integration:
     name: Full-stack smoke test (temporary database)
     runs-on: ubuntu-latest
+    env:
+      MFA_REQUIRED_ROLES: ""  # the test scripts sign in with passwords only
     steps:
       - uses: actions/checkout@v4
       - name: Start the complete Docker Compose stack

@@ -1,5 +1,6 @@
 x-env: &env
   DATABASE_URL: postgres://hmis:${DB_PASSWORD:?set in .env}@db/hmis?sslmode=disable
+  MFA_REQUIRED_ROLES: ${MFA_REQUIRED_ROLES-admin,clinician}
 services:
   db:
     image: postgres:16

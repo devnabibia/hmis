@@ -1,5 +1,5 @@
 type Row = Record<string, unknown>;
-type Step = { download?: (v: Row) => string; fields: string[]; method?: string; path: (v: Row) => string; show?: (v: Row) => string };
+type Step = { download?: (v: Row) => string; fields: string[]; method?: string; path: (v: Row) => string; show?: (v: Row) => string; result?: (r: Row) => string };
 
 const numeric = ["patient_id", "visit_id", "prescription_id", "drug_id", "qty", "test_id", "order_id", "user_id", "payer_id", "claim_id", "bed_id", "admission_id", "temp_c", "weight_kg", "amount"];
 const screens: Record<string, Step> = {
@@ -24,6 +24,9 @@ const screens: Record<string, Step> = {
   "Correct patient": { fields: ["patient_id", "name", "phone", "sex", "dob"], method: "PUT", path: v => `/api/patients/${v.patient_id}`, show: () => "/api/patients" },
   "Consent": { fields: ["patient_id", "purpose", "given"], method: "POST", path: () => "/api/consents", show: () => "/api/consents" },
   "My password": { fields: ["password", "new_password"], method: "POST", path: () => "/api/password" },
+  "Set up two-step": { fields: ["password"], method: "POST", path: () => "/api/mfa/setup", result: r => `In your authenticator app, add this setup key (time based): ${r.secret} . Then open "Confirm two-step".` },
+  "Confirm two-step": { fields: ["code"], method: "POST", path: () => "/api/mfa/enable" },
+  "Reset two-step": { fields: ["user_id"], method: "POST", path: v => `/api/users/${v.user_id}/mfa-reset`, show: () => "/api/users" },
   "Reset password": { fields: ["user_id", "new_password"], method: "POST", path: v => `/api/users/${v.user_id}/password`, show: () => "/api/users" },
   "Add prescription": { fields: ["visit_id", "drug_id", "qty", "instructions"], method: "POST", path: () => "/api/prescriptions", show: () => "/api/rx/drugs" },
   "Nursing note": { fields: ["admission_id", "note"], method: "POST", path: () => "/api/notes", show: () => "/api/notes" },
@@ -65,17 +68,22 @@ function show(key: string, value: unknown) {
 
 // Which screens each role sees. The server still checks every request.
 const menu: Record<string, string[]> = {
-  reception: ["Register", "Correct patient", "Start visit", "Appointments", "Consent", "My password"],
-  clinician: ["Triage", "Order test", "Lab results", "History", "Consult", "Admit", "Discharge", "Add prescription", "Nursing note", "Transfer bed", "Consent", "My password"],
-  lab: ["Lab results", "My password"],
-  pharmacist: ["Pharmacy", "Receive stock", "My password"],
-  cashier: ["Billing", "New claim", "Submit claim", "Claim result", "My password"],
+  reception: ["Register", "Correct patient", "Start visit", "Appointments", "Consent", "My password", "Set up two-step", "Confirm two-step"],
+  clinician: ["Triage", "Order test", "Lab results", "History", "Consult", "Admit", "Discharge", "Add prescription", "Nursing note", "Transfer bed", "Consent", "My password", "Set up two-step", "Confirm two-step"],
+  lab: ["Lab results", "My password", "Set up two-step", "Confirm two-step"],
+  pharmacist: ["Pharmacy", "Receive stock", "My password", "Set up two-step", "Confirm two-step"],
+  cashier: ["Billing", "New claim", "Submit claim", "Claim result", "My password", "Set up two-step", "Confirm two-step"],
   admin: Object.keys(screens),
 };
 
-function start(role: string) {
-  $("nav").replaceChildren(...menu[role].map(name => Object.assign(el("button", name), { onclick: () => open(name) })));
-  open(menu[role][0]);
+// Set while the account must turn on two-step sign-in before doing anything else.
+let pendingRole = "";
+
+function start(role: string, setup = false) {
+  pendingRole = setup ? role : "";
+  const names = setup ? ["Set up two-step", "Confirm two-step", "My password"] : menu[role];
+  $("nav").replaceChildren(...names.map(name => Object.assign(el("button", name), { onclick: () => open(name) })));
+  open(names[0]);
 }
 
 async function table(path: string) {
@@ -173,8 +181,13 @@ function open(name: string) {
         say("Downloaded. It holds patient data, so delete the copy when done.");
         return;
       }
-      await call(s.path(sent), s.method, sent);
-      say("Saved.");
+      const res = await call(s.path(sent), s.method, sent);
+      if (name === "Confirm two-step" && pendingRole) {
+        start(pendingRole);
+        say("Two-step sign-in is on.");
+        return;
+      }
+      say(s.result ? s.result(res) : "Saved.");
       form.reset(); // so the last patient is not reused by accident
       await refresh(sent);
       await load();
@@ -204,8 +217,8 @@ $<HTMLFormElement>("#login").onsubmit = async e => {
     const user = await call("/api/login", "POST", Object.fromEntries(new FormData(form)));
     session = user.token;
     form.reset();
-    start(user.role);
-    say("Signed in.");
+    start(user.role, user.setup);
+    say(user.setup ? "Set up two-step sign-in to continue." : "Signed in.");
   } catch (err) { say((err as Error).message); }
 };
 export {};

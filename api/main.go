@@ -136,6 +136,7 @@ func main() {
 	m.HandleFunc("PUT /api/visits/{id}/consult", auth(consult, "clinician"))
 	modules(m)
 	accounts(m)
+	mfa(m)
 	wards(m)
 	claims(m)
 	patients(m)

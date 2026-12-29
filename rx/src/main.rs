@@ -11,15 +11,23 @@ fn db_err(e: sqlx::Error) -> (StatusCode, String) {
     (StatusCode::BAD_REQUEST, "request failed".into())
 }
 
-async fn user(db: &PgPool, h: &HeaderMap) -> Option<(String, String)> {
+async fn user(db: &PgPool, h: &HeaderMap) -> Option<(String, String, bool)> {
     let token = h.get("authorization")?.to_str().ok()?.strip_prefix("Bearer ")?;
-    sqlx::query_as("SELECT u.username,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=encode(digest($1,'sha256'),'hex') AND s.expires>now() AND u.active")
+    sqlx::query_as("SELECT u.username,u.role,u.totp_enabled FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=encode(digest($1,'sha256'),'hex') AND s.expires>now() AND u.active")
         .bind(token).fetch_optional(db).await.ok()?
+}
+
+// Same rule as the Go API: listed roles must have two-step sign-in on.
+fn needs_mfa(required: &str, role: &str, enabled: bool) -> bool {
+    !enabled && required.split(',').any(|r| r == role)
 }
 
 async fn auth(db: &PgPool, h: &HeaderMap, roles: &[&str]) -> Result<(), (StatusCode, String)> {
     match user(db, h).await {
-        Some((_, r)) if r == "admin" || roles.contains(&r.as_str()) => Ok(()),
+        Some((_, r, on)) if needs_mfa(&std::env::var("MFA_REQUIRED_ROLES").unwrap_or_default(), &r, on) => {
+            Err((StatusCode::FORBIDDEN, "set up two-step sign-in first".into()))
+        }
+        Some((_, r, _)) if r == "admin" || roles.contains(&r.as_str()) => Ok(()),
         _ => Err((StatusCode::FORBIDDEN, "sign in with an account that can do this".into())),
     }
 }
@@ -114,4 +122,17 @@ async fn main() {
         .with_state(db);
     let l = tokio::net::TcpListener::bind("0.0.0.0:8081").await.expect("port");
     axum::serve(l, app).await.expect("server");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::needs_mfa;
+
+    #[test]
+    fn two_step_rule() {
+        assert!(needs_mfa("admin,clinician", "admin", false));
+        assert!(!needs_mfa("admin,clinician", "admin", true));
+        assert!(!needs_mfa("admin,clinician", "cashier", false));
+        assert!(!needs_mfa("", "admin", false));
+    }
 }

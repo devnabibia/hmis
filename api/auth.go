@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
+	"time"
 )
 
 type recorder struct {
@@ -27,10 +29,13 @@ func auth(h http.HandlerFunc, roles ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		var user, role string
-		err := db.QueryRow("SELECT u.username,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=encode(digest($1,'sha256'),'hex') AND s.expires>now() AND u.active", token).Scan(&user, &role)
+		var enabled bool
+		err := db.QueryRow("SELECT u.username,u.role,u.totp_enabled FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=encode(digest($1,'sha256'),'hex') AND s.expires>now() AND u.active", token).Scan(&user, &role, &enabled)
 		rec := &recorder{w, 200}
 		if err != nil || (role != "admin" && !slices.Contains(roles, role)) {
 			http.Error(rec, "sign in with an account that can do this", http.StatusForbidden)
+		} else if needsMFA(role, enabled) && !slices.Contains(openBeforeMFA, r.URL.Path) {
+			http.Error(rec, "set up two-step sign-in first", http.StatusForbidden)
 		} else {
 			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 			r.Header.Set("X-Role", role)
@@ -40,26 +45,72 @@ func auth(h http.HandlerFunc, roles ...string) http.HandlerFunc {
 	}
 }
 
-type creds struct{ Username, Password, Role string }
+type creds struct{ Username, Password, Role, Code string }
 
-// Five wrong passwords lock the account for 15 minutes.
+// Roles listed in MFA_REQUIRED_ROLES can only set up two-step sign-in until it is on.
+func needsMFA(role string, enabled bool) bool {
+	return !enabled && slices.Contains(strings.Split(os.Getenv("MFA_REQUIRED_ROLES"), ","), role)
+}
+
+var openBeforeMFA = []string{"/api/mfa/setup", "/api/mfa/enable", "/api/password", "/api/logout"}
+
+// Five wrong passwords or codes lock the account for 15 minutes.
 func login(w http.ResponseWriter, r *http.Request) {
 	var c creds
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&c); err != nil {
 		fail(w, err)
 		return
 	}
-	var id int
-	var ok bool
-	var role string
-	err := db.QueryRow(`UPDATE users SET
-		failed = CASE WHEN pass_hash=crypt($2,pass_hash) OR failed>=4 THEN 0 ELSE failed+1 END,
-		locked_until = CASE WHEN pass_hash<>crypt($2,pass_hash) AND failed>=4 THEN now()+interval '15 minutes' END
-		WHERE username=$1 AND active AND (locked_until IS NULL OR locked_until<now())
-		RETURNING id, role, pass_hash=crypt($2,pass_hash)`, c.Username, c.Password).Scan(&id, &role, &ok)
-	if err != nil || !ok {
+	deny := func(msg string) {
 		record(c.Username, "POST", "/api/login", 401)
-		http.Error(w, "wrong username or password, or account locked", 401)
+		http.Error(w, msg, 401)
+	}
+	const wrong = "wrong username or password, or account locked"
+	tx, err := db.Begin()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	defer tx.Rollback()
+	var id, failed int
+	var role, secret string
+	var passOK, enabled bool
+	var last int64
+	// The row stays locked until commit, so parallel guesses are counted one by one.
+	err = tx.QueryRow(`SELECT id,role,pass_hash=crypt($2,pass_hash),failed,totp_enabled,coalesce(totp_secret,''),totp_step
+		FROM users WHERE username=$1 AND active AND (locked_until IS NULL OR locked_until<now()) FOR UPDATE`,
+		c.Username, c.Password).Scan(&id, &role, &passOK, &failed, &enabled, &secret, &last)
+	if err != nil {
+		deny(wrong)
+		return
+	}
+	if passOK && enabled && c.Code == "" {
+		deny("enter the code from your authenticator app")
+		return
+	}
+	ok := passOK
+	if ok && enabled {
+		last, ok = matchStep(secret, c.Code, time.Now(), last)
+	}
+	if ok {
+		_, err = tx.Exec("UPDATE users SET failed=0,locked_until=NULL,totp_step=$2 WHERE id=$1", id, last)
+	} else {
+		_, err = tx.Exec(`UPDATE users SET failed=CASE WHEN $2>=4 THEN 0 ELSE $2+1 END,
+			locked_until=CASE WHEN $2>=4 THEN now()+interval '15 minutes' END WHERE id=$1`, id, failed)
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if !ok {
+		if passOK {
+			deny("wrong or already used code")
+		} else {
+			deny(wrong)
+		}
 		return
 	}
 	b := make([]byte, 32)
@@ -73,7 +124,7 @@ func login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	record(c.Username, "POST", "/api/login", 200)
-	json.NewEncoder(w).Encode(map[string]string{"token": token, "role": role})
+	json.NewEncoder(w).Encode(map[string]any{"token": token, "role": role, "setup": needsMFA(role, enabled)})
 }
 
 func accounts(m *http.ServeMux) {

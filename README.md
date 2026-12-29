@@ -12,11 +12,15 @@ Roles: admin, reception, clinician, lab, pharmacist, cashier.
 Amounts are in cents. Admins set prices, the consultation fee, beds and insurers on screen.
 
 Not for real patient data yet: it needs HTTPS, backups and tests.
-Existing database? Run once: `docker compose exec -T db psql -U hmis hmis < db/modules.sql`, then the same with `db/users.sql` `db/wards.sql`, `db/yclaims.sql` and `db/zpatients.sql` and `db/zz_final.sql`.
+Existing database? Run once: `docker compose exec -T db psql -U hmis hmis < db/modules.sql`, then the same with `db/users.sql` `db/wards.sql`, `db/yclaims.sql` and `db/zpatients.sql` and `db/zz_final.sql` and `db/zzz_mfa.sql`.
 
 Bed charges are added at discharge. Sample beds and prices are in db/wards.sql.
 
-Not included: insurer integration, multi-factor sign-in, insurance claims.
+Not included: insurer integration (claims are only recorded, see below).
+
+## Two-step sign-in
+Each user can turn it on: "Set up two-step", add the key to an authenticator app, then "Confirm two-step". It is required for admins and clinicians: until it is on, they can only set it up or change their password. Change this with `MFA_REQUIRED_ROLES` in `.env` (comma separated, empty turns it off). The smoke and access tests sign in with passwords only, so run them with `MFA_REQUIRED_ROLES=` on the test server. Admins can reset it for a lost phone. If the only admin loses theirs, run on the server:
+`docker compose exec db psql -U hmis hmis -c "UPDATE users SET totp_enabled=false,totp_secret=NULL,totp_step=0 WHERE username='admin'"`
 
 ## Claims
 Claims are recorded here only; nothing is sent to SHA or any insurer. Submit them through the insurer's own channel, then record the status.

@@ -1,5 +1,7 @@
 FROM golang:1.23
 WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
-RUN go mod tidy && go build -o /api .
+RUN go build -o /api .
 CMD ["/api"]
