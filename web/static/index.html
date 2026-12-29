@@ -1,10 +1,17 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HMIS</title>
 <style>
-:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;margin:auto;padding:1rem}
-header{border-bottom:4px solid #0f766e}input,select,button{font:inherit;max-width:100%;padding:.4rem;margin:.2rem}
+:root{color-scheme:light dark}*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;max-width:76rem;margin:auto;padding:1rem}
+header{border-bottom:3px solid #0f766e;padding-bottom:.8rem}header h1{margin:.2rem 0 .7rem}
+input,select,button{font:inherit;max-width:100%;padding:.5rem .65rem;margin:.2rem;border-radius:6px}
+nav{float:left;width:15rem;max-height:calc(100vh - 10rem);overflow:auto;padding:.5rem;margin:.8rem 1rem .8rem 0;border:1px solid #8885;border-radius:10px}
+.nav-group{margin:.25rem 0;border-bottom:1px solid #8884;padding:.2rem}
+.nav-group summary{cursor:pointer;font-weight:650;padding:.45rem .35rem;list-style-position:inside}
+.nav-group button{display:block;width:calc(100% - .4rem);text-align:left;margin:.15rem .2rem;border:0;background:transparent}
 nav button[aria-current=true]{background:#0f766e;color:#fff}
-.t{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #8886;text-align:left;padding:.4rem}
+main{min-height:20rem;padding:.5rem;overflow:auto}.t{overflow-x:auto;clear:both}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #8886;text-align:left;padding:.55rem}
+@media(max-width:700px){body{padding:.65rem}nav{float:none;width:100%;max-height:none;margin:.7rem 0}main{padding:.2rem}}
 </style>
 <header><h1>Hospital desk</h1><form id="login"><input name="username" placeholder="Username" required><input name="password" type="password" placeholder="Password" required><input name="code" placeholder="Code (if set up)" inputmode="numeric" autocomplete="one-time-code"><button>Sign in</button></form><button id="logout" type="button">Sign out</button><nav></nav></header>
 <main></main><p role="status"></p><div class="t"></div>
