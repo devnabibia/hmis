@@ -1,17 +1,17 @@
 # Production deployment guide
 
-This repository currently ships as a Docker Compose application with PostgreSQL, a Go API, a Rust pharmacy/billing service, and Caddy. Deploy the complete stack on one Linux VPS or dedicated facility server first; do not deploy only the frontend or API.
+This repository currently ships as a Docker Compose application with PostgreSQL, a Rust server, a WebAssembly web app (also written in Rust), and Caddy. Deploy the complete stack on one Linux VPS or dedicated facility server first; do not deploy only the frontend or API.
 
 ## Important status
 
-Automated CI and disposable-database integration tests pass. This is not a clinical production-readiness certification. Do not enter real patient information until the facility has completed security review, privacy/compliance review, backup-and-restore drills, access-control review, and operational acceptance testing. Insurer/SHA claim submission and multi-factor sign-in are not implemented.
+Automated CI and disposable-database integration tests pass. This is not a clinical production-readiness certification. Do not enter real patient information until the facility has completed security review, privacy/compliance review, backup-and-restore drills, access-control review, and operational acceptance testing. Insurer/SHA claim submission is not implemented. Two-step sign-in is required for admins and clinicians by default.
 
 ## Server requirements
 
 - Supported 64-bit Linux server with Docker Engine and the Docker Compose plugin.
 - A static public IP and a DNS A/AAAA record for the chosen hostname, if internet-facing.
 - At least 2 vCPU and 4 GB RAM for a small evaluation deployment; size storage and memory from measured workload and database growth.
-- Firewall permits inbound TCP 80/443 only. Do not expose PostgreSQL, API, or RX ports publicly.
+- Firewall permits inbound TCP 80/443 only. Do not expose PostgreSQL, or API ports publicly.
 - Restrict SSH to trusted administrator IPs and use SSH keys.
 
 ## Deploy

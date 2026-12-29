@@ -1,5 +1,5 @@
 # HMIS core
-Go (patients, visits) · Rust (pharmacy, billing) · TypeScript (web) · PostgreSQL
+Rust server (`server/`) · Rust web app compiled to WebAssembly (`web/`) · PostgreSQL
 
 1. Create `.env` with `DB_PASSWORD=` and a long random value.
 2. `docker compose up --build`
@@ -21,6 +21,9 @@ Not included: insurer integration (claims are only recorded, see below).
 ## Two-step sign-in
 Each user can turn it on: "Set up two-step", add the key to an authenticator app, then "Confirm two-step". It is required for admins and clinicians: until it is on, they can only set it up or change their password. Change this with `MFA_REQUIRED_ROLES` in `.env` (comma separated, empty turns it off). The smoke and access tests sign in with passwords only, so run them with `MFA_REQUIRED_ROLES=` on the test server. Admins can reset it for a lost phone. If the only admin loses theirs, run on the server:
 `docker compose exec db psql -U hmis hmis -c "UPDATE users SET totp_enabled=false,totp_secret=NULL,totp_step=0 WHERE username='admin'"`
+
+## Upgrading from the Go version
+No database change beyond `db/zzz_mfa.sql`. Run `docker compose up -d --build --remove-orphans` so the old `rx` container is removed.
 
 ## Claims
 Claims are recorded here only; nothing is sent to SHA or any insurer. Submit them through the insurer's own channel, then record the status.

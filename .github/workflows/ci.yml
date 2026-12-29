@@ -9,48 +9,31 @@ permissions:
   contents: read
 
 jobs:
-  go:
-    name: Go API
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.23"
-          cache-dependency-path: api/go.sum
-      - working-directory: api
-        run: go mod download
-      - working-directory: api
-        run: go test ./...
-      - working-directory: api
-        run: go build ./...
-
-  rust:
-    name: Rust pharmacy and billing
+  server:
+    name: Rust server
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rx
-      - working-directory: rx
+          workspaces: server
+      - working-directory: server
         run: cargo test --locked
 
   web:
-    name: Web frontend
+    name: Rust web app (WebAssembly)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: 22
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: web
       - working-directory: web
-        run: npm ci
-      - working-directory: web
-        run: npx tsc --noEmit --strict --target es2022 --lib es2022,dom,dom.iterable src/main.ts
-      - working-directory: web
-        run: npx vite build
+        run: cargo build --release --locked --target wasm32-unknown-unknown
 
   database:
     name: PostgreSQL migrations and schema checks
@@ -104,9 +87,6 @@ jobs:
             api:
               ports:
                 - "127.0.0.1:18080:8080"
-            rx:
-              ports:
-                - "127.0.0.1:18081:8081"
           EOF
           docker compose -f docker-compose.yml -f /tmp/hmis-compose-ci.yml up -d --build
       - name: Wait for PostgreSQL
@@ -138,13 +118,13 @@ jobs:
       - name: Run registration-to-payment smoke test
         env:
           API: http://localhost:18080
-          RX: http://localhost:18081
+          RX: http://localhost:18080
           ADMIN_PASSWORD: CI-admin-password-12345
         run: bash ./smoke.sh
       - name: Run role authorization and concurrency tests
         env:
           API: http://localhost:18080
-          RX: http://localhost:18081
+          RX: http://localhost:18080
           ADMIN_PASSWORD: CI-admin-password-12345
         run: bash ./access.sh
       - name: Print service logs on failure
