@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: hmis-api
+    runtime: docker
+    dockerfilePath: ./server/Render.Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hmis-db
+          property: connectionString
+      - key: MFA_REQUIRED_ROLES
+        value: admin,clinician
+
+  - type: web
+    name: hmis-web
+    runtime: docker
+    rootDir: web
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    envVars:
+      - key: SITE_ADDRESS
+        value: ":10000"
+      - key: TLS_DIRECTIVE
+        value: ""
+
+databases:
+  - name: hmis-db
+    databaseName: hmis
+    user: hmis
+    plan: free
+    region: singapore
