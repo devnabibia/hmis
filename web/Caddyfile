@@ -7,7 +7,7 @@
 		Cache-Control no-store
 	}
 	handle /api/* {
-		reverse_proxy api:8080
+		reverse_proxy hmis-api:8080
 	}
 	handle {
 		root * /srv
