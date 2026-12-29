@@ -2,7 +2,7 @@ FROM rust:1-bookworm AS api-build
 WORKDIR /app
 COPY server/Cargo.toml server/Cargo.lock ./
 COPY server/src ./src
-RUN cargo build --release --locked
+RUN cargo build --release
 
 FROM rust:1-bookworm AS web-build
 RUN rustup target add wasm32-unknown-unknown && cargo install wasm-bindgen-cli --version 0.2.100 --locked
