@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://hmis-api-lwuw.onrender.com/api/$1"
+    }
+  ]
+}
