@@ -18,4 +18,5 @@ if [ "$BOOTSTRAPPED" != "t" ]; then
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS public._hmis_schema_bootstrap (completed_at timestamptz NOT NULL DEFAULT now())"
 fi
 
-exec gosu nobody /usr/local/bin/hmis-server
+gosu nobody /usr/local/bin/hmis-server &
+exec /usr/bin/caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
