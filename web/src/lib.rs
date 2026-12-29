@@ -339,15 +339,38 @@ fn open(name: &str) {
     }
 }
 
+fn nav_group(name: &str) -> &'static str {
+    match name {
+        "Register" | "Correct patient" | "Start visit" | "Appointments" | "Consent" | "History" => "Patients",
+        "Triage" | "Consult" | "Admit" | "Discharge" | "Add prescription" | "Nursing note" | "Transfer bed" | "Order test" => "Clinical care",
+        "Lab results" | "New lab test" | "Test price" => "Laboratory",
+        "Pharmacy" | "Receive stock" | "New drug" | "Drug price" => "Pharmacy & stock",
+        "Billing" | "New claim" | "Submit claim" | "Claim result" | "New insurer" | "Consultation fee" | "Bill credit" => "Billing & insurance",
+        "New bed" | "Bed price" => "Wards & beds",
+        "Today" | "Report" | "Export record" | "Add user" | "Disable user" | "Audit log" | "Reset two-step" | "Reset password" => "Reports & administration",
+        _ => "Account",
+    }
+}
+
 fn start(role: &str, setup: bool) {
     PENDING_ROLE.set(if setup { role.to_string() } else { String::new() });
     let names = if setup { vec!["Set up two-step", "Confirm two-step", "My password"] } else { screens::menu(role) };
     clear("nav");
     let nav = find("nav");
-    for &name in &names {
-        let button: HtmlElement = el("button", name);
-        button.set_onclick(Some(&listener(move |_| open(name))));
-        add(&nav, &button);
+    let groups = ["Patients", "Clinical care", "Laboratory", "Pharmacy & stock", "Billing & insurance", "Wards & beds", "Reports & administration", "Account"];
+    for group in groups {
+        let members: Vec<&'static str> = names.iter().copied().filter(|name| nav_group(name) == group).collect();
+        if members.is_empty() { continue; }
+        let section: Element = el("details", "");
+        let _ = section.set_attribute("class", "nav-group");
+        let summary: Element = el("summary", group);
+        add(&section, &summary);
+        for name in members {
+            let button: HtmlElement = el("button", name);
+            button.set_onclick(Some(&listener(move |_| open(name))));
+            add(&section, &button);
+        }
+        add(&nav, &section);
     }
     if let Some(first) = names.first() {
         open(first);
