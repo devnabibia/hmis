@@ -1,5 +1,5 @@
 # HMIS core
-Rust server (`server/`) · Rust web app compiled to WebAssembly (`web/`) · PostgreSQL
+Rust API server (`server/`) · React + TypeScript frontend (`web/`) · PostgreSQL
 
 1. Create `.env` with `DB_PASSWORD=` and a long random value.
 2. `docker compose up --build`
@@ -21,6 +21,9 @@ Not included: insurer integration (claims are only recorded, see below).
 ## Two-step sign-in
 Each user can turn it on: "Set up two-step", add the key to an authenticator app, then "Confirm two-step". It is required for admins and clinicians: until it is on, they can only set it up or change their password. Change this with `MFA_REQUIRED_ROLES` in `.env` (comma separated, empty turns it off). The smoke and access tests sign in with passwords only, so run them with `MFA_REQUIRED_ROLES=` on the test server. Admins can reset it for a lost phone. If the only admin loses theirs, run on the server:
 `docker compose exec db psql -U hmis hmis -c "UPDATE users SET totp_enabled=false,totp_secret=NULL,totp_step=0 WHERE username='admin'"`
+
+## Frontend
+The browser application is built with React, TypeScript and Vite. The Rust API remains in `server/`; the frontend calls it through same-origin `/api/*` routes. For local development, run the API on port 8080 and the frontend with `cd web && npm install && npm run dev`. The Caddy frontend container proxies `/api/*` to `API_UPSTREAM` (defaults to `api:8080` for Docker Compose) and serves the Vite build.
 
 ## Upgrading from the Go version
 No database change beyond `db/zzz_mfa.sql`. Run `docker compose up -d --build --remove-orphans` so the old `rx` container is removed.
