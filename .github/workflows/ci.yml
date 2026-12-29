@@ -19,7 +19,7 @@ jobs:
         with:
           workspaces: server
       - working-directory: server
-        run: cargo test --locked
+        run: cargo test
 
   web:
     name: Rust web app (WebAssembly)
